@@ -1,0 +1,26 @@
+# Offline DRA profile: layer over bertha/values.yaml, and render
+# dra-node-policy.yaml instead of the legacy per-host node-policies.yaml.
+# Production requires a newly built operator image implementing this field.
+images:
+  operator: sriov-network-operator:dra-dev
+
+sriovOperatorConfig:
+  deploy: true
+  enableInjector: false
+  disableDevicePlugin: true
+  # Use normal SR-IOV maintenance coordination, not the old bring-up bypass.
+  disableDrain: false
+  configDaemonNodeSelector:
+    kubernetes.io/hostname: null
+    kubernetes.io/os: linux
+    hyperaccel.ai/thor2-planned: "true"
+    hyperaccel.ai/thor2-config: "enabled"
+
+bertha:
+  # When migrating an existing release, preserve its existing policy's name.
+  # Do not remove an active policy before a replacement has been reviewed.
+  rnicPolicyName: thor2-dra
+  rnicNodeSelector:
+    kubernetes.io/os: linux
+    hyperaccel.ai/thor2-planned: "true"
+    hyperaccel.ai/thor2-config: "enabled"
