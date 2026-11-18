@@ -129,6 +129,9 @@ sriovOperatorConfig:
   # disable node draining when configuring SR-IOV, set to true in case of a single node
   # cluster or any other justifiable reason
   disableDrain: false
+  # Retain VF provisioning while a separate DRA driver owns allocation.
+  # Release legacy VF consumers before enabling; default preserves existing installs.
+  disableDevicePlugin: false
   # sriov-network-config-daemon configuration mode. either "daemon" or "systemd"
   configurationMode: daemon
   # list of sriov-network-config-daemon plugins to disable (e.g., ["mellanox"])

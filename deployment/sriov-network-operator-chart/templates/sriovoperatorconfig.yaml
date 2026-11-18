@@ -13,10 +13,13 @@ spec:
   enableOperatorWebhook: {{ .Values.operator.admissionControllers.enabled }}
   {{- with .Values.sriovOperatorConfig.configDaemonNodeSelector }}
   configDaemonNodeSelector:
-    {{- range $k, $v := .}}{{printf "%s: \"%s\"" $k $v | nindent 4 }}{{ end }}
+    {{- range $k, $v := . }}
+    {{- if ne $v nil }}{{printf "%s: \"%s\"" $k $v | nindent 4 }}{{ end }}
+    {{- end }}
   {{- end }}
   logLevel: {{ .Values.sriovOperatorConfig.logLevel }}
   disableDrain: {{ .Values.sriovOperatorConfig.disableDrain }}
+  disableDevicePlugin: {{ .Values.sriovOperatorConfig.disableDevicePlugin }}
   configurationMode: {{ .Values.sriovOperatorConfig.configurationMode }}
   {{- with .Values.sriovOperatorConfig.disablePlugins }}
   disablePlugins:

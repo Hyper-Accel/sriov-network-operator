@@ -1,0 +1,44 @@
+{{- if not .Values.sriovOperatorConfig.disableDevicePlugin -}}
+  {{- fail "the DRA VF profile requires sriovOperatorConfig.disableDevicePlugin=true" -}}
+{{- end -}}
+{{- if .Values.sriovOperatorConfig.enableInjector -}}
+  {{- fail "the DRA VF profile requires the legacy resource injector to be disabled" -}}
+{{- end -}}
+{{- $deviceID := required "bertha.deviceID is required" .Values.bertha.deviceID -}}
+{{- if ne $deviceID "1760" -}}
+  {{- fail "this profile only provisions the verified Thor2 PF device 1760" -}}
+{{- end -}}
+{{- if not .Values.bertha.rnicNodeSelector -}}
+  {{- fail "bertha.rnicNodeSelector must explicitly select approved RNIC nodes" -}}
+{{- end -}}
+{{- $supported := false -}}
+{{- range .Values.supportedExtraNICs -}}
+  {{- range $entry, $ids := fromYaml . -}}
+    {{- if eq (toString $ids) "14e4 1760 1819" -}}
+      {{- $supported = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $supported -}}
+  {{- fail "supportedExtraNICs must contain the verified 14e4 1760 1819 PF/VF mapping" -}}
+{{- end -}}
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: {{ required "bertha.rnicPolicyName is required" .Values.bertha.rnicPolicyName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  resourceName: bertha_rnic
+  priority: 10
+  nodeSelector:
+    {{- toYaml .Values.bertha.rnicNodeSelector | nindent 4 }}
+  nicSelector:
+    vendor: "14e4"
+    deviceID: {{ $deviceID | quote }}
+  # Preserve the existing exclusive one-VF-per-PF networking contract.
+  numVfs: 1
+  mtu: {{ .Values.bertha.mtu }}
+  deviceType: netdevice
+  isRdma: true
+  linkType: eth
+  externallyManaged: false

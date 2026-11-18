@@ -182,6 +182,10 @@ func syncPluginDaemonObjs(ctx context.Context,
 	logger := log.Log.WithName("syncPluginDaemonObjs")
 	logger.V(1).Info("Start to sync sriov daemons objects")
 
+	if dc.Spec.DisableDevicePlugin {
+		return ensureDevicePluginDisabled(ctx, client, dc)
+	}
+
 	// render plugin manifests
 	data := render.MakeRenderData()
 	data.Data["Namespace"] = vars.Namespace

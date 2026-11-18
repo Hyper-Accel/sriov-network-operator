@@ -54,6 +54,12 @@ type SriovOperatorConfigSpec struct {
 	LogLevel int `json:"logLevel,omitempty"`
 	// Flag to disable nodes drain during debugging
 	DisableDrain bool `json:"disableDrain,omitempty"`
+	// DisableDevicePlugin keeps VF provisioning and configuration enabled but
+	// removes the operator-owned allocation DaemonSet. Use when a DRA driver
+	// exclusively allocates these VFs. Consumers must be released before handoff.
+	// +optional
+	// +kubebuilder:default=false
+	DisableDevicePlugin bool `json:"disableDevicePlugin,omitempty"`
 	// Flag to enable OVS hardware offload. Set to 'true' to provision switchdev-configuration.service and enable OpenvSwitch hw-offload on nodes.
 	EnableOvsOffload bool `json:"enableOvsOffload,omitempty"`
 	// Flag to enable the sriov-network-config-daemon to use a systemd service to configure SR-IOV devices on boot
