@@ -46,13 +46,20 @@ helm template sriov-network-operator deployment/sriov-network-operator-chart \
 Before `helm upgrade` or `helm rollback`, compare the whole release, manifest
 and hooks, object by object. Any change other than the intended one is a stop.
 
-```sh
-H="helm -n sriov-network-operator"
-rel()  { $H get manifest sriov-network-operator --revision "$1"; $H get hooks sriov-network-operator --revision "$1"; }
+Run in Bash and get `CUR` again before every step. Each side is saved to a
+file; any `STOP` line means the comparison is not valid.
+
+```bash
+set -o pipefail
+H=(helm -n sriov-network-operator)
+rel()  { "${H[@]}" get manifest sriov-network-operator --revision "$1" &&
+         "${H[@]}" get hooks sriov-network-operator --revision "$1"; }
 norm() { yq ea -o=json -I=0 '[select(.kind)] | sort_by(.kind, .metadata.name) | .[] | sort_keys(..)'; }
-CUR=$($H history sriov-network-operator --max 1 -o json | jq '.[0].revision')
-diff <(rel $CUR | norm) <(helm template sriov-network-operator \
-  deployment/sriov-network-operator-chart -n sriov-network-operator "${ARGS[@]}" | norm)
+CUR=$("${H[@]}" history sriov-network-operator --max 1 -o json | jq -e '.[0].revision') || echo STOP
+rel "$CUR" | norm > cur.json || echo STOP
+helm template sriov-network-operator deployment/sriov-network-operator-chart \
+  -n sriov-network-operator "${ARGS[@]}" | norm > new.json || echo STOP
+diff cur.json new.json
 ```
 
 The private operator image gets `operator.imagePullSecrets`. Do not use the
@@ -134,11 +141,17 @@ exactly `GEN+1`.
 
 Stop on a failed write, a re-read that does not match, an unexpected
 generation, an apply whose outcome is unclear, ENOMEM in the daemon log or
-sync `Failed`. Keep new RNIC allocations blocked, do not start the next node
-and do not restore the original file: that would lift the guard for the
-current generation. If the generation has moved past the guarded one, write
-the guard for the current generation and re-read it. Then check the
-generation, sync status and daemon log, and re-plan.
+sync `Failed`. Keep new RNIC allocations blocked and make no further change:
+no tracker write or restore, no upgrade or rollback, no next node.
+
+The tracker protects only the generation it names, and the daemon may still be
+applying an older generation than the API shows. If the generation has moved
+past the guarded one, the existing file no longer protects the new generation,
+and rewriting it for the newest one can remove the guard from the generation
+the daemon is still applying. Do not touch the tracker until you have
+established whether the older apply has finished, whether a retry or an
+in-memory reboot request is pending, whether a reboot has started, and which
+generation the daemon is actually applying; then decide on a recovery.
 
 Restore the original file only if the generation is still `GEN`, sync is
 `Succeeded` and no apply or reboot request is in progress. After a successful
@@ -151,8 +164,12 @@ the guard is armed. Restarting that node's config-daemon Pod may be needed.
 ## Rollback
 
 Use the same preconditions as a change: allocations blocked, RNIC usage zero,
-guard armed for the next generation. Going from 2 to 1 VF recreates every VF
-on the node. Return one node at a time and compare again before each step.
+guard armed for the next generation. Start only from a settled node: sync
+`Succeeded` at the current generation and no ENOMEM. After `Failed`, ENOMEM or
+an unexpected generation, arming the guard for the next generation and rolling
+back hits the same race; follow the stop rule above instead. Going from 2 to 1
+VF recreates every VF on the node. Return one node at a time and compare again
+before each step.
 
 `helm rollback` restores the whole release. Rolling back to the revision
 before a node's change also removes every policy added later, and those
@@ -160,18 +177,20 @@ nodes go back to one VF with all their VFs recreated. Roll back only if the
 current and target revisions differ by that node's `thor2-<node>-2vf`
 policy alone:
 
-```sh
-diff <(rel $CUR | norm) <(rel $TARGET | norm)   # only that one policy
+```bash
+rel "$TARGET" | norm > target.json || echo STOP
+diff cur.json target.json   # only that one policy
 ```
 
 Otherwise remove just that node from the current values and upgrade. The
 render must differ from the current release by that one policy; other nodes'
 node states do not change.
 
-```sh
+```bash
 ARGS+=(--set "bertha.vfsPerPort.$NODE=null")
-diff <(rel $CUR | norm) <(helm template sriov-network-operator \
-  deployment/sriov-network-operator-chart -n sriov-network-operator "${ARGS[@]}" | norm)
+helm template sriov-network-operator deployment/sriov-network-operator-chart \
+  -n sriov-network-operator "${ARGS[@]}" | norm > new.json || echo STOP
+diff cur.json new.json   # only that node's policy removed
 helm upgrade sriov-network-operator deployment/sriov-network-operator-chart \
   -n sriov-network-operator "${ARGS[@]}"
 ```
