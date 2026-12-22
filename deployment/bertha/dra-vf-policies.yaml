@@ -1,0 +1,47 @@
+{{- /* Per-node override of the shared one-VF policy (dra-node-policy.yaml).
+       Priority 5 wins over 10 only on the listed node's two PFs, so adding or
+       removing one entry changes only that node's SriovNetworkNodeState.
+       The count is part of the name: change it as remove-then-add, never in place.
+       A null entry (--set bertha.vfsPerPort.<node>=null) removes that node's policy. */ -}}
+{{- $separator := "" -}}
+{{- range $name, $vfs := .Values.bertha.vfsPerPort -}}
+  {{- if kindIs "invalid" $vfs -}}{{- continue -}}{{- end -}}
+  {{- $node := index $.Values.bertha.nodes $name -}}
+  {{- if not $node -}}
+    {{- fail (printf "bertha.vfsPerPort.%s is not a configured Bertha node" $name) -}}
+  {{- end -}}
+  {{- if ne (len $node.rootDevices) 2 -}}
+    {{- fail (printf "bertha.nodes.%s must list its two PF PCI addresses" $name) -}}
+  {{- end -}}
+  {{- if or (ne (toString (int $vfs)) (toString $vfs)) (lt (int $vfs) 2) (gt (int $vfs) 8) -}}
+    {{- fail (printf "bertha.vfsPerPort.%s must be an integer from 2 to 8" $name) -}}
+  {{- end -}}
+{{ $separator }}
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: thor2-{{ $name }}-{{ int $vfs }}vf
+  namespace: {{ $.Release.Namespace }}
+spec:
+  resourceName: bertha_rnic
+  priority: 5
+  nodeSelector:
+    kubernetes.io/hostname: {{ $name }}
+    kubernetes.io/os: linux
+    hyperaccel.ai/thor2-planned: "true"
+    hyperaccel.ai/thor2-config: "enabled"
+  nicSelector:
+    vendor: "14e4"
+    deviceID: {{ $.Values.bertha.deviceID | quote }}
+    rootDevices:
+      {{- range $node.rootDevices }}
+      - {{ . | quote }}
+      {{- end }}
+  numVfs: {{ int $vfs }}
+  mtu: {{ $.Values.bertha.mtu }}
+  deviceType: netdevice
+  isRdma: true
+  linkType: eth
+  externallyManaged: false
+  {{- $separator = "\n---" -}}
+{{- end }}

@@ -222,4 +222,90 @@ test_Checked_In_PF_Addresses_Are_Used_When_Nodes_Are_Enabled() {
     assertContains "$output" "0001:0b:00.0"
 }
 
+renderDRA() {
+    helm template bertha-test "$CHART" -n sriov-network-operator \
+        --kube-version 1.36.4 \
+        -f "$PROFILE/values.yaml" -f "$PROFILE/dra-values.yaml" \
+        --set-file "extraDeploy[0]=$PROFILE/dra-node-policy.yaml" \
+        --set-file "extraDeploy[1]=$PROFILE/pool-config.yaml" \
+        --set-file "extraDeploy[2]=$PROFILE/dra-network.yaml" \
+        --set-file "extraDeploy[3]=$PROFILE/dra-vf-policies.yaml" "$@"
+}
+
+test_DRA_Profile_Renders_Installed_Policies() {
+    local output status
+    output=$(renderDRA --show-only templates/extra-list.yaml 2>&1)
+    status=$?
+    assertEquals "$output" 0 "$status"
+    assertEquals "4" "$(printf '%s\n' "$output" | awk '$0 == "kind: SriovNetworkNodePolicy" {n++} END {print n+0}')"
+    assertEquals "1" "$(printf '%s\n' "$output" | awk '$1 == "numVfs:" && $2 == "1" {n++} END {print n+0}')"
+    assertEquals "3" "$(printf '%s\n' "$output" | awk '$1 == "numVfs:" && $2 == "2" {n++} END {print n+0}')"
+    assertEquals "3" "$(printf '%s\n' "$output" | awk '$1 == "priority:" && $2 == "5" {n++} END {print n+0}')"
+    assertContains "$output" "name: thor2-bertha-xlarge-101"
+    assertContains "$output" "name: thor2-bertha-xlarge-101-2vf"
+    assertContains "$output" "name: thor2-bertha-xlarge-102-2vf"
+    assertContains "$output" "name: thor2-bertha-xlarge-105-2vf"
+    assertNotContains "$output" "thor2-bertha-xlarge-109"
+    assertContains "$output" "name: bertha-rdma"
+    assertContains "$output" "kind: SriovNetworkPoolConfig"
+    output=$(renderDRA --show-only templates/sriovoperatorconfig.yaml 2>&1)
+    assertContains "$output" "disableDrain: true"
+    assertContains "$output" "disableDevicePlugin: true"
+    assertNotContains "$output" "kubernetes.io/hostname"
+    assertContains "$output" "blockDevicePluginUntilConfigured: false"
+}
+
+test_Operator_Pull_Secret_Does_Not_Reach_DaemonSets() {
+    local output status
+    output=$(renderDRA --show-only templates/operator.yaml 2>&1)
+    status=$?
+    assertEquals "$output" 0 "$status"
+    assertContains "$output" "- name: harbor-secret"
+    assertEquals "1" "$(printf '%s\n' "$output" | awk '/name: IMAGE_PULL_SECRETS/ {getline; print ($1 == "value:" && NF == 1)}')"
+    output=$(helm template default-test "$CHART" --show-only templates/operator.yaml 2>&1)
+    assertNotContains "$output" "imagePullSecrets:"
+    output=$(helm template merge-test "$CHART" --set 'imagePullSecrets={a}' \
+        --set 'operator.imagePullSecrets={a,b}' --show-only templates/operator.yaml 2>&1)
+    assertEquals "1" "$(printf '%s\n' "$output" | awk '$0 ~ /- name: a$/ {n++} END {print n+0}')"
+    assertContains "$output" "- name: b"
+    assertContains "$output" "value: a"
+}
+
+test_Null_Global_Pull_Secrets_Still_Render() {
+    local output status template
+    for template in operator pre-delete-webooks; do
+        output=$(helm template null-test "$CHART" --set imagePullSecrets=null \
+            --show-only "templates/$template.yaml" 2>&1)
+        status=$?
+        assertEquals "$output" 0 "$status"
+        assertNotContains "$output" "imagePullSecrets:"
+    done
+}
+
+test_Null_VF_Override_Removes_Only_That_Node() {
+    local output status
+    output=$(renderDRA --set bertha.vfsPerPort.bertha-xlarge-102=null \
+        --show-only templates/extra-list.yaml 2>&1)
+    status=$?
+    assertEquals "$output" 0 "$status"
+    assertNotContains "$output" "thor2-bertha-xlarge-102-2vf"
+    assertContains "$output" "name: thor2-bertha-xlarge-101-2vf"
+    assertContains "$output" "name: thor2-bertha-xlarge-105-2vf"
+    assertContains "$output" "name: thor2-bertha-xlarge-101"
+}
+
+test_VF_Override_Rejects_Invalid_Entries() {
+    local output
+    output=$(renderDRA --set bertha.vfsPerPort.bertha-xlarge-101=1 2>&1)
+    assertNotEquals "$output" 0 "$?"
+    output=$(renderDRA --set bertha.vfsPerPort.bertha-xlarge-101=2.5 2>&1)
+    assertNotEquals "$output" 0 "$?"
+    output=$(renderDRA --set bertha.vfsPerPort.bertha-xlarge-101=9 2>&1)
+    assertNotEquals "$output" 0 "$?"
+    output=$(renderDRA --set bertha.vfsPerPort.bertha-xlarge-103=2 2>&1)
+    assertNotEquals "$output" 0 "$?"
+    output=$(renderDRA --set-json 'bertha.nodes.bertha-xlarge-105.rootDevices=[]' 2>&1)
+    assertNotEquals "$output" 0 "$?"
+}
+
 source "$SCRIPTPATH/shunit2"

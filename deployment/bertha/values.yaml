@@ -23,7 +23,8 @@ sriovOperatorConfig:
     hyperaccel.ai/thor2-planned: "true"
     hyperaccel.ai/thor2-config: "enabled"
   configurationMode: daemon
-  # Validation phase without VF consumers; revisit before production workloads.
+  # Keep off: in DRA mode drain does not evict Pods holding dra.net claims.
+  # See doc/bertha-dra-mode.md before enabling.
   disableDrain: true
   logLevel: 2
 

@@ -13,6 +13,10 @@ operator:
   nodeSelector: {}
   # custom extra environment variables for the operator container
   extraEnv: {}
+  # Pull secrets for Pods running images.operator only (operator Deployment and
+  # pre-delete hook). Unlike the global imagePullSecrets, this does not reach
+  # IMAGE_PULL_SECRETS, so operator-managed DaemonSets are left unchanged.
+  imagePullSecrets: []
   # TLS configuration for admission webhooks and metrics proxy (Kubernetes only).
   # On OpenShift, TLS settings are read from the config.openshift.io/v1 APIServer TLS profile.
   # Leave empty to use Go defaults.

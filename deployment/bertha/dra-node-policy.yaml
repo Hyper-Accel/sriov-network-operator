@@ -35,7 +35,7 @@ spec:
   nicSelector:
     vendor: "14e4"
     deviceID: {{ $deviceID | quote }}
-  # Preserve the existing exclusive one-VF-per-PF networking contract.
+  # Default for approved nodes; dra-vf-policies.yaml raises it per node.
   numVfs: 1
   mtu: {{ .Values.bertha.mtu }}
   deviceType: netdevice

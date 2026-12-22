@@ -1,5 +1,9 @@
 # Bertha Thor 2 deployment
 
+The installed release now uses [DRA mode](bertha-dra-mode.md), with two VFs per
+PF on 101, 102 and 105. This document describes the original device-plugin
+profile and its one-VF-per-PF policies.
+
 This profile uses the existing operator chart. It creates **one VF per PF** on
 two explicitly selected Broadcom BCM957608-P1400GDF00 PFs per enabled node.
 The expected healthy capacity is `hyperaccel.ai/bertha_rnic: 2` per node, or
