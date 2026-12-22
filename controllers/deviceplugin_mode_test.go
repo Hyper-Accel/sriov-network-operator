@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
@@ -131,7 +132,11 @@ func TestDevicePluginDefaultRecreatesAllocation(t *testing.T) {
 	desired := plugin.DeepCopy()
 	desired.UID = ""
 	desired.OwnerReferences = nil
-	desired.APIVersion, desired.Kind = "apps/v1", "DaemonSet"
+	gvk, err := apiutil.GVKForObject(desired, scheme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	desired.SetGroupVersionKind(gvk)
 	data, err := runtime.DefaultUnstructuredConverter.ToUnstructured(desired)
 	if err != nil {
 		t.Fatal(err)
