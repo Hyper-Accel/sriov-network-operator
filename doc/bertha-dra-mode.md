@@ -10,23 +10,21 @@ VFs; DRANET and native ResourceClaims allocate them. The legacy
 operator-owned `sriov-device-plugin` DaemonSet. Config daemon, node policies,
 node states and VF provisioning stay. The default is false. An identically
 named DaemonSet owned by another object is not deleted. The field is not in the
-upstream image; `images.operator` in `dra-values.yaml` is the image built from
-this branch. The workflow that builds and publishes it is not in this
-repository yet.
+upstream image; `images.operator` in `dra-values.yaml` is built from a `master`
+commit of this repository and published by an internal workflow.
 
 `featureGates.blockDevicePluginUntilConfigured: false` stops the config daemon
 from waiting (up to two minutes per wait) for a device plugin Pod that never
-starts. Measured effect on 105: `____`.
+starts. Measured apply time: 5.5 seconds on 105 with the gate off, against
+4 min 5 s on 102 and 2 min 5 s on 101 before it was set.
 
 ## Drain
 
-`disableDrain` stays `true`. Without a reboot, operator drain evicts only Pods
-that request `hyperaccel.ai/*` extended resources. Pods that hold a DRANET
-(`dra.net`) ResourceClaim would keep running while their VF is recreated. Upstream
-#1151 adds DRA-aware drain, but it matches only claims allocated by the
-`sriovnetwork.k8snetworkplumbingwg.io` driver, so importing it alone is not
-enough to turn drain on here. Until drain handles `dra.net`, the RNIC usage
-check below is the only protection for VF consumers.
+`disableDrain` stays `true` permanently, even if drain later supports `dra.net`
+claims. With drain on, changing the VF count can take down LaaS devcontainers
+that use RNICs. Change the count only after the RNIC usage check below shows
+zero. That check is the only protection for VF consumers: with drain off, the
+daemon recreates VFs without moving Pods away first.
 
 ## Render and upgrade
 

@@ -1,9 +1,9 @@
 # Production DRA profile: layer over bertha/values.yaml and render the four
 # dra-*.yaml / pool-config.yaml templates listed in doc/bertha-dra-mode.md.
-# Rendering with these files reproduces the installed release.
+# Together these files render the whole production release.
 images:
-  # Operator built from this branch (implements disableDevicePlugin).
-  operator: cr.hyperaccel.net/hyperaccel/sriov-network-operator@sha256:84a65647f900cc793b2115121e3242ea5d684dd2eb1973ced6332ec9b3384181
+  # Published from master commit 43485f63 (implements disableDevicePlugin).
+  operator: cr.hyperaccel.net/hyperaccel/sriov-network-operator@sha256:5fbb0d6a72478abe9372c13ba8ebfdeb3bbb236e53c47e1a4cbdc042aa251d24
 
 operator:
   # Only the operator image is private; keep DaemonSet Pods unchanged.
@@ -17,7 +17,8 @@ sriovOperatorConfig:
   # No device plugin Pod will appear; do not wait for one after each apply.
   featureGates:
     blockDevicePluginUntilConfigured: false
-  # Drain stays off (bertha/values.yaml): drain does not see dra.net claims.
+  # Drain stays off permanently (bertha/values.yaml); confirm zero RNIC usage
+  # before changing the VF count.
   configDaemonNodeSelector:
     kubernetes.io/hostname: null
     kubernetes.io/os: linux

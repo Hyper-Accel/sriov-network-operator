@@ -23,8 +23,8 @@ sriovOperatorConfig:
     hyperaccel.ai/thor2-planned: "true"
     hyperaccel.ai/thor2-config: "enabled"
   configurationMode: daemon
-  # Keep off: in DRA mode drain does not evict Pods holding dra.net claims.
-  # See doc/bertha-dra-mode.md before enabling.
+  # Keep off permanently: drain can take down LaaS devcontainers using RNICs
+  # when the VF count changes. See doc/bertha-dra-mode.md.
   disableDrain: true
   logLevel: 2
 
