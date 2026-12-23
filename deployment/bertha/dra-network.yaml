@@ -1,0 +1,12 @@
+{{- /* Existing addressless validation network (NetworkAttachmentDefinition
+       bertha-rdma). Kept so that a repository upgrade does not delete it. */ -}}
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetwork
+metadata:
+  name: bertha-rdma
+  namespace: {{ .Release.Namespace }}
+spec:
+  networkNamespace: "bertha-rdma-test"
+  resourceName: bertha_rnic
+  vlan: 0
+  ipam: "{\"type\":\"\"}"

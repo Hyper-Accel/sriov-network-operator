@@ -67,6 +67,13 @@ spec:
                 - daemon
                 - systemd
                 type: string
+              disableDevicePlugin:
+                default: false
+                description: |-
+                  DisableDevicePlugin keeps VF provisioning and configuration enabled but
+                  removes the operator-owned allocation DaemonSet. Use when a DRA driver
+                  exclusively allocates these VFs. Consumers must be released before handoff.
+                type: boolean
               disableDrain:
                 description: Flag to disable nodes drain during debugging
                 type: boolean

@@ -5,14 +5,21 @@ metadata:
   name: default
   namespace: {{ .Release.Namespace }}
 spec:
+  {{- if hasKey .Values.sriovOperatorConfig "enableInjector" }}
+  enableInjector: {{ .Values.sriovOperatorConfig.enableInjector }}
+  {{- else }}
   enableInjector: {{ .Values.operator.admissionControllers.enabled }}
+  {{- end }}
   enableOperatorWebhook: {{ .Values.operator.admissionControllers.enabled }}
   {{- with .Values.sriovOperatorConfig.configDaemonNodeSelector }}
   configDaemonNodeSelector:
-    {{- range $k, $v := .}}{{printf "%s: \"%s\"" $k $v | nindent 4 }}{{ end }}
+    {{- range $k, $v := . }}
+    {{- if ne $v nil }}{{printf "%s: \"%s\"" $k $v | nindent 4 }}{{ end }}
+    {{- end }}
   {{- end }}
   logLevel: {{ .Values.sriovOperatorConfig.logLevel }}
   disableDrain: {{ .Values.sriovOperatorConfig.disableDrain }}
+  disableDevicePlugin: {{ .Values.sriovOperatorConfig.disableDevicePlugin }}
   configurationMode: {{ .Values.sriovOperatorConfig.configurationMode }}
   {{- with .Values.sriovOperatorConfig.disablePlugins }}
   disablePlugins:

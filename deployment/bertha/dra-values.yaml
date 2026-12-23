@@ -1,0 +1,40 @@
+# Production DRA profile: layer over bertha/values.yaml and render the four
+# dra-*.yaml / pool-config.yaml templates listed in doc/bertha-dra-mode.md.
+# Rendering with these files reproduces the installed release.
+images:
+  # Operator built from this branch (implements disableDevicePlugin).
+  operator: cr.hyperaccel.net/hyperaccel/sriov-network-operator@sha256:84a65647f900cc793b2115121e3242ea5d684dd2eb1973ced6332ec9b3384181
+
+operator:
+  # Only the operator image is private; keep DaemonSet Pods unchanged.
+  imagePullSecrets:
+    - harbor-secret
+
+sriovOperatorConfig:
+  deploy: true
+  enableInjector: false
+  disableDevicePlugin: true
+  # No device plugin Pod will appear; do not wait for one after each apply.
+  featureGates:
+    blockDevicePluginUntilConfigured: false
+  # Drain stays off (bertha/values.yaml): drain does not see dra.net claims.
+  configDaemonNodeSelector:
+    kubernetes.io/hostname: null
+    kubernetes.io/os: linux
+    hyperaccel.ai/thor2-planned: "true"
+    hyperaccel.ai/thor2-config: "enabled"
+
+bertha:
+  # Shared policy for every approved node: one VF per PF. Keep the installed
+  # name; renaming it deletes the policy and tears VFs down.
+  rnicPolicyName: thor2-bertha-xlarge-101
+  rnicNodeSelector:
+    kubernetes.io/os: linux
+    hyperaccel.ai/thor2-planned: "true"
+    hyperaccel.ai/thor2-config: "enabled"
+  # Per-node override (priority 5): VFs per PF. Uses bertha.nodes.<node>.rootDevices.
+  # Add or remove one node per upgrade; see doc/bertha-dra-mode.md.
+  vfsPerPort:
+    bertha-xlarge-101: 2
+    bertha-xlarge-102: 2
+    bertha-xlarge-105: 2

@@ -41,6 +41,12 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 	var ctx context.Context
 	var mockedTLSConfig *consts.TLSConfig
 	var mockedTLSError error
+	var mockedTLSMu sync.RWMutex
+	setMockedTLS := func(config *consts.TLSConfig, err error) {
+		mockedTLSMu.Lock()
+		defer mockedTLSMu.Unlock()
+		mockedTLSConfig, mockedTLSError = config, err
+	}
 
 	BeforeAll(func() {
 		By("Create SriovOperatorConfig controller k8s objs")
@@ -81,6 +87,8 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		// Mock GetTLSConfig to return dynamic values controlled by each test.
 		orchestrator.EXPECT().GetTLSConfig(gomock.Any()).DoAndReturn(
 			func(_ context.Context) (*consts.TLSConfig, error) {
+				mockedTLSMu.RLock()
+				defer mockedTLSMu.RUnlock()
 				return mockedTLSConfig, mockedTLSError
 			}).AnyTimes()
 
@@ -136,8 +144,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		})
 
 		BeforeEach(func() {
-			mockedTLSConfig = nil
-			mockedTLSError = nil
+			setMockedTLS(nil, nil)
 
 			var err error
 			config := &sriovnetworkv1.SriovOperatorConfig{}
@@ -171,11 +178,11 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		})
 
 		It("should configure TLS profile flags for webhook operands", func() {
-			mockedTLSConfig = &consts.TLSConfig{
+			setMockedTLS(&consts.TLSConfig{
 				CipherSuites:     "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
 				MinTLSVersion:    "VersionTLS13",
 				CurvePreferences: "X25519,secp256r1,secp384r1",
-			}
+			}, nil)
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -200,11 +207,11 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		})
 
 		It("should remove TLS profile flags when no TLS config is provided", func() {
-			mockedTLSConfig = &consts.TLSConfig{
+			setMockedTLS(&consts.TLSConfig{
 				CipherSuites:     "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
 				MinTLSVersion:    "VersionTLS13",
 				CurvePreferences: "X25519,secp256r1",
-			}
+			}, nil)
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -218,7 +225,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 				g.Expect(operatorArgs).To(ContainSubstring("--tls-min-version=VersionTLS13"))
 			}, util.APITimeout, util.RetryInterval).Should(Succeed())
 
-			mockedTLSConfig = nil
+			setMockedTLS(nil, nil)
 			err = util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -245,7 +252,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			DeferCleanup(os.Setenv, "TLS_CURVE_PREFERENCES", os.Getenv("TLS_CURVE_PREFERENCES"))
 			os.Setenv("TLS_CURVE_PREFERENCES", "X25519,secp256r1")
 
-			mockedTLSConfig = nil
+			setMockedTLS(nil, nil)
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -266,7 +273,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		})
 
 		It("should fall back to webhook defaults when TLS config retrieval fails", func() {
-			mockedTLSError = errors.NewServiceUnavailable("unable to read TLS profile")
+			setMockedTLS(nil, errors.NewServiceUnavailable("unable to read TLS profile"))
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -294,7 +301,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			os.Setenv("TLS_CIPHER_SUITES", "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384")
 			os.Setenv("TLS_MIN_VERSION", "VersionTLS12")
 
-			mockedTLSConfig = nil
+			setMockedTLS(nil, nil)
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -322,10 +329,10 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			os.Setenv("TLS_CIPHER_SUITES", "TLS_AES_128_GCM_SHA256")
 			os.Setenv("TLS_MIN_VERSION", "VersionTLS12")
 
-			mockedTLSConfig = &consts.TLSConfig{
+			setMockedTLS(&consts.TLSConfig{
 				CipherSuites:  "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
 				MinTLSVersion: "VersionTLS13",
-			}
+			}, nil)
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -357,7 +364,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			os.Setenv("TLS_CIPHER_SUITES", "TLS_AES_256_GCM_SHA384")
 			os.Setenv("TLS_MIN_VERSION", "VersionTLS13")
 
-			mockedTLSError = errors.NewServiceUnavailable("unable to read TLS profile")
+			setMockedTLS(nil, errors.NewServiceUnavailable("unable to read TLS profile"))
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -375,7 +382,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			os.Setenv("TLS_CIPHER_SUITES", "COMPLETELY-INVALID-CIPHER")
 			os.Setenv("TLS_MIN_VERSION", "VersionTLS12")
 
-			mockedTLSConfig = nil
+			setMockedTLS(nil, nil)
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -393,7 +400,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			os.Setenv("TLS_CIPHER_SUITES", "ECDHE-RSA-AES128-GCM-SHA256")
 			os.Setenv("TLS_MIN_VERSION", "VersionTLS12")
 
-			mockedTLSConfig = nil
+			setMockedTLS(nil, nil)
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -948,11 +955,11 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 				})
 
 				It("should render tls profile flags for metrics exporter kube-rbac-proxy", func() {
-					mockedTLSConfig = &consts.TLSConfig{
+					setMockedTLS(&consts.TLSConfig{
 						CipherSuites:     "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
 						MinTLSVersion:    "VersionTLS13",
 						CurvePreferences: "X25519,secp256r1",
-					}
+					}, nil)
 
 					err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 					Expect(err).NotTo(HaveOccurred())

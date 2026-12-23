@@ -14,9 +14,10 @@ spec:
   template:
     spec:
       serviceAccountName: {{ include "sriov-network-operator.fullname" . }}
-      {{- if .Values.imagePullSecrets }}
+      {{- $pullSecrets := concat (.Values.imagePullSecrets | default list) (.Values.operator.imagePullSecrets | default list) | uniq }}
+      {{- if $pullSecrets }}
       imagePullSecrets:
-      {{- range .Values.imagePullSecrets }}
+      {{- range $pullSecrets }}
       - name: {{ . }}
       {{- end }}
       {{- end }}
